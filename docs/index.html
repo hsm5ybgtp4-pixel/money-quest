@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#ffffff">
+  <meta name="color-scheme" content="light">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Money Quest">
+  <meta name="description" content="按香港日期管理每日消费与累计可花预算。">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self'; connect-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
+  <title>Money Quest · 消费日历</title>
+  <link rel="icon" href="./icons/mark.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="stylesheet" href="./styles.css">
+  <script type="module" src="./js/app.js"></script>
+</head>
+<body>
+  <main id="main" class="shell">
+    <p id="loading" role="status">正在打开本地账本…</p>
+    <noscript>请开启 JavaScript 以使用 Money Quest。</noscript>
+    <section id="fatal" hidden>
+      <h1>无法打开本地账本</h1>
+      <p id="fatal-message"></p>
+      <button id="retry" class="primary" type="button">重试</button>
+    </section>
+
+    <section id="calendar-page" aria-labelledby="month-title" hidden>
+      <header class="month-header">
+        <div class="month-heading">
+          <p id="english-month" class="eyebrow" lang="en"></p>
+          <h1 id="month-title" tabindex="-1"></h1>
+        </div>
+        <div class="month-controls" role="group" aria-label="切换月份">
+          <button id="prev-month" type="button" aria-label="上个月"><svg class="icon"><use href="./icons/ui.svg#left"/></svg></button>
+          <button id="next-month" type="button" aria-label="下个月"><svg class="icon"><use href="./icons/ui.svg#right"/></svg></button>
+        </div>
+      </header>
+      <div class="weekdays" aria-hidden="true"><span>周一</span><span>周二</span><span>周三</span><span>周四</span><span>周五</span><span>周六</span><span>周日</span></div>
+      <div id="day-grid" class="day-grid" role="group" aria-label="当月日期"></div>
+      <section class="available" aria-labelledby="available-label">
+        <div class="available-heading">
+          <h2 id="available-label">累计可花预算</h2>
+          <p id="available-money" class="balance-figure"><span class="unit">HK$</span><strong id="available-value"></strong></p>
+        </div>
+        <div id="budget-track" class="budget-track" role="progressbar" aria-labelledby="available-label" aria-valuemin="0" aria-valuemax="100"><div id="budget-fill"></div></div>
+      </section>
+    </section>
+
+    <section id="day-page" aria-labelledby="day-title" hidden>
+      <a id="back-day" class="back" href="#calendar"><svg class="icon"><use href="./icons/ui.svg#left"/></svg>返回日历</a>
+      <header class="page-heading">
+        <p id="day-weekday" class="eyebrow"></p>
+        <h1 id="day-title" tabindex="-1"></h1>
+        <p id="day-context" class="context" hidden></p>
+      </header>
+      <div class="day-summary">
+        <div><p id="spent-label">当日总消费</p><p class="stat"><span class="unit">HK$</span><strong id="day-spent"></strong></p></div>
+        <div><p id="remaining-label">当日剩余预算</p><p class="stat" id="remaining-money"><span class="unit">HK$</span><strong id="day-remaining"></strong></p></div>
+      </div>
+      <form id="expense-form" class="entry-form">
+        <div class="field">
+          <label for="expense-amount">消费金额</label>
+          <div class="money-input"><span aria-hidden="true">HK$</span><input id="expense-amount" aria-label="消费金额（港币）" type="text" inputmode="decimal" autocomplete="off" required placeholder="0.00"></div>
+        </div>
+        <div class="field"><label for="expense-note">消费备注 <span class="optional">选填</span></label><textarea id="expense-note" rows="1" maxlength="1000" placeholder="例如，午饭"></textarea></div>
+        <button class="primary" id="add-expense" type="submit">添加消费</button>
+      </form>
+      <section class="records-section">
+        <h2 id="records-title">消费明细</h2>
+        <ul id="expense-list" class="record-list"></ul>
+        <p id="empty-expenses" class="empty-state">当天还没有消费记录</p>
+      </section>
+    </section>
+
+    <section id="manage-page" aria-labelledby="manage-title" hidden>
+      <header class="page-heading"><h1 id="manage-title" tabindex="-1">管理</h1></header>
+      <section class="settings-section" aria-labelledby="budget-title">
+        <div class="section-heading"><h2 id="budget-title">每日预算</h2><p id="current-budget" class="current-budget"></p></div>
+        <form id="budget-form" class="budget-form">
+          <div class="budget-fields">
+            <div class="field"><label for="budget-amount">预算金额</label><div class="money-input"><span aria-hidden="true">HK$</span><input id="budget-amount" aria-label="每日预算金额（港币）" type="text" inputmode="decimal" autocomplete="off" required></div></div>
+            <div class="field"><label for="budget-from">生效日期</label><input id="budget-from" type="date" required></div>
+          </div>
+          <button class="primary" type="submit" id="save-budget">保存预算</button>
+        </form>
+        <details class="disclosure" id="rule-details">
+          <summary><span>预算生效记录</span><svg class="icon chevron"><use href="./icons/ui.svg#right"/></svg></summary>
+          <p class="hint" id="start-date"></p><ul id="rule-list" class="compact-list"></ul>
+        </details>
+      </section>
+      <section class="settings-section" aria-labelledby="export-title">
+        <h2 id="export-title">导出消费记录</h2>
+        <div class="settings-group">
+          <button class="settings-row" type="button" id="export-month"><svg class="icon row-icon"><use href="./icons/ui.svg#calendar"/></svg><span>导出所选月份</span><small id="csv-month"></small><svg class="icon action-icon"><use href="./icons/ui.svg#download"/></svg></button>
+          <button class="settings-row" type="button" id="export-all"><svg class="icon row-icon"><use href="./icons/ui.svg#list"/></svg><span>导出全部记录</span><small>CSV</small><svg class="icon action-icon"><use href="./icons/ui.svg#download"/></svg></button>
+        </div>
+      </section>
+      <section class="settings-section" aria-labelledby="backup-title">
+        <h2 id="backup-title">备份与恢复</h2>
+        <div class="settings-group">
+          <div class="settings-row"><svg class="icon row-icon"><use href="./icons/ui.svg#shield"/></svg><span>自动备份</span><small class="enabled">已开启</small></div>
+          <details id="history" class="disclosure grouped">
+            <summary class="settings-row"><svg class="icon row-icon"><use href="./icons/ui.svg#history"/></svg><span>历史备份</span><small>最近 10 版</small><svg class="icon chevron"><use href="./icons/ui.svg#right"/></svg></summary>
+            <ol id="backup-list" class="backup-list"></ol>
+          </details>
+          <button class="settings-row" type="button" id="export-json"><svg class="icon row-icon"><use href="./icons/ui.svg#download"/></svg><span>导出完整备份</span><small>JSON</small></button>
+          <button class="settings-row" type="button" id="import-json"><svg class="icon row-icon"><use href="./icons/ui.svg#upload"/></svg><span>导入完整备份</span><small>JSON</small></button>
+          <input type="file" id="backup-file" accept=".json,application/json" hidden>
+        </div>
+        <p class="hint">账本保存在此设备。换机或清理浏览器前，请先导出完整备份。</p>
+      </section>
+      <p id="offline-status" class="offline-status" role="status">正在检查离线缓存…</p>
+    </section>
+  </main>
+  <nav id="navigation" aria-label="主导航" hidden>
+    <div class="nav-inner">
+      <a id="nav-calendar" href="#calendar"><svg class="icon"><use href="./icons/ui.svg#calendar"/></svg><span>日历</span></a>
+      <a id="nav-manage" href="#manage"><svg class="icon"><use href="./icons/ui.svg#sliders"/></svg><span>管理</span></a>
+    </div>
+  </nav>
+  <div id="notices" class="notices"><p id="notice" role="status" hidden></p><div id="error-box" role="alert" hidden><span id="error-text"></span><button type="button" id="close-error" aria-label="关闭提示">×</button></div></div>
+  <dialog id="confirm-dialog" aria-labelledby="confirm-title" aria-describedby="confirm-body">
+    <h2 id="confirm-title"></h2><p id="confirm-body"></p>
+    <form method="dialog"><button value="cancel" class="secondary" autofocus>取消</button><button value="confirm" class="primary" id="confirm-action">恢复</button></form>
+  </dialog>
+</body>
+</html>
